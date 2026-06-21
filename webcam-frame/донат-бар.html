@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  width:1000px;height:140px;
+  background:transparent;overflow:hidden;
+  font-family:'Montserrat',sans-serif;
+}
+canvas{position:absolute;top:0;left:0;pointer-events:none;z-index:20;}
+
+/* ══ PANEL ══ */
+.panel{
+  position:absolute;inset:0;
+  background:transparent;
+}
+
+/* top glowing line */
+.accent{
+  position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,transparent 0%,#ff2a2a 15%,#ff5540 50%,#ff2a2a 85%,transparent 100%);
+  box-shadow:0 0 18px #ff2a2a,0 0 50px rgba(255,42,42,.5),0 2px 30px rgba(255,42,42,.3);
+}
+
+/* ══ CONTENT ══ */
+.content{
+  position:absolute;inset:0;
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  padding:10px 22px 10px;
+  gap:5px;
+  z-index:1;
+}
+
+/* ── ROW 1: label ── */
+.row-label{
+  display:flex;align-items:center;gap:10px;
+}
+.dot{
+  width:6px;height:6px;background:#ff2a2a;transform:rotate(45deg);flex-shrink:0;
+  box-shadow:0 0 8px #ff2a2a,0 0 20px rgba(255,42,42,.6);
+  animation:dotP 2s ease-in-out infinite;
+}
+@keyframes dotP{0%,100%{box-shadow:0 0 6px #ff2a2a,0 0 16px rgba(255,42,42,.5);}50%{box-shadow:0 0 14px #ff2a2a,0 0 35px rgba(255,42,42,.8);}}
+.goal-label{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:16px;letter-spacing:4px;text-transform:uppercase;
+  color:#ffffff;
+  text-shadow:0 0 12px rgba(255,42,42,.9),0 0 30px rgba(255,42,42,.5),0 2px 4px rgba(0,0,0,1);
+  outline:none;cursor:text;
+  min-width:40px;
+}
+.label-line{
+  flex:1;height:1px;
+  background:linear-gradient(90deg,rgba(255,42,42,.35),transparent);
+}
+
+/* ── ROW 2: bar zone ── */
+.bar-zone{
+  display:flex;align-items:center;gap:18px;
+}
+
+/* Left: big current amount */
+.cur-block{
+  flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;
+  width:140px;
+}
+.cur-val{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:48px;line-height:.9;letter-spacing:2px;
+  color:#ffffff;
+  text-shadow:0 0 25px rgba(255,42,42,.9),0 0 60px rgba(255,42,42,.4),0 2px 6px rgba(0,0,0,1),0 0 2px rgba(0,0,0,1);
+  animation:curG 2.2s ease-in-out infinite;
+}
+@keyframes curG{
+  0%,100%{text-shadow:0 0 20px rgba(255,42,42,.8),0 0 50px rgba(255,42,42,.3);}
+  50%{text-shadow:0 0 35px rgba(255,60,60,1),0 0 90px rgba(255,42,42,.6),0 0 140px rgba(255,42,42,.2);}
+}
+
+/* Center: bar */
+.track-wrap{flex:1;display:flex;flex-direction:column;gap:6px;}
+
+.ms-row{position:relative;height:13px;}
+.ms-tag{
+  position:absolute;transform:translateX(-50%);
+  font-size:9px;font-weight:800;letter-spacing:1px;
+  color:rgba(255,255,255,.75);
+  text-shadow:0 1px 4px rgba(0,0,0,1),0 0 2px rgba(0,0,0,1);
+  transition:color .5s,text-shadow .5s;
+  white-space:nowrap;
+}
+.ms-tag.hit{color:rgba(255,150,80,1);text-shadow:0 0 10px rgba(255,80,40,.8),0 1px 4px rgba(0,0,0,1);}
+
+.track{
+  position:relative;height:28px;
+  background:linear-gradient(180deg,rgba(255,42,42,.05),rgba(0,0,0,.3));
+  border:1px solid rgba(255,42,42,.35);
+  box-shadow:
+    0 0 20px rgba(255,42,42,.14),
+    inset 0 1px 0 rgba(255,255,255,.04),
+    inset 0 0 12px rgba(0,0,0,.5);
+  overflow:visible;
+}
+/* top gloss */
+.track::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),transparent);
+  z-index:2;pointer-events:none;
+}
+
+.fill{
+  position:absolute;top:0;left:0;height:100%;
+  background:linear-gradient(90deg,#6a0000 0%,#c20000 35%,#ff2a2a 70%,#ff5540 100%);
+  transition:width .95s cubic-bezier(.22,1,.36,1);
+  z-index:1;min-width:0;
+  box-shadow:0 0 25px rgba(255,42,42,.5),0 0 60px rgba(255,42,42,.2);
+}
+/* fill top gloss */
+.fill::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:45%;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),transparent);
+  z-index:2;
+}
+/* fill shimmer */
+.fill::after{
+  content:'';
+  position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);
+  animation:shim 2.5s ease-in-out infinite;
+}
+@keyframes shim{0%{left:-100%;}100%{left:120%;}}
+
+/* tip glow */
+.tip{
+  position:absolute;top:-6px;right:-2px;bottom:-6px;width:4px;
+  background:#ff3030;
+  box-shadow:0 0 20px #ff2a2a,0 0 45px rgba(255,42,42,.9),0 0 80px rgba(255,42,42,.4);
+  z-index:4;animation:tipP 1.3s ease-in-out infinite;
+}
+@keyframes tipP{
+  0%,100%{box-shadow:0 0 16px #ff2a2a,0 0 38px rgba(255,42,42,.8);}
+  50%{box-shadow:0 0 28px #ff2a2a,0 0 65px rgba(255,42,42,1),0 0 110px rgba(255,42,42,.4);}
+}
+
+/* milestone markers on track */
+.ms{
+  position:absolute;top:-7px;bottom:-7px;width:1px;
+  transform:translateX(-50%);z-index:3;
+  background:rgba(255,60,40,.25);
+}
+.ms-gem{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%) rotate(45deg);
+  width:8px;height:8px;
+  background:rgba(8,0,0,1);
+  border:1px solid rgba(255,60,40,.45);
+  z-index:4;transition:all .4s;
+}
+.ms.hit{background:rgba(255,100,50,.6);}
+.ms.hit .ms-gem{
+  background:#ff3a1a;
+  border-color:#ff4422;
+  box-shadow:0 0 12px #ff2a2a,0 0 24px rgba(255,42,42,.6);
+}
+
+/* end caps */
+.ecap{
+  position:absolute;top:50%;transform:translateY(-50%) rotate(45deg);
+  width:11px;height:11px;z-index:5;
+}
+.ecap-l{left:-7px;background:#ff2a2a;box-shadow:0 0 16px #ff2a2a,0 0 32px rgba(255,42,42,.5);}
+.ecap-r{right:-7px;background:rgba(8,0,0,.95);border:1px solid rgba(255,42,42,.35);}
+.ecap-r.full{background:#ff2a2a;box-shadow:0 0 16px #ff2a2a,0 0 32px rgba(255,42,42,.5);}
+
+/* Right: goal + pct block */
+.goal-block{
+  flex-shrink:0;width:120px;
+  display:flex;flex-direction:column;align-items:flex-end;gap:4px;
+}
+.pct-val{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:36px;line-height:.9;letter-spacing:1px;
+  color:#ff3030;
+  text-shadow:0 0 16px rgba(255,42,42,.9),0 0 40px rgba(255,42,42,.4),0 2px 6px rgba(0,0,0,1);
+  animation:pctG 2.2s ease-in-out infinite;
+}
+@keyframes pctG{
+  0%,100%{text-shadow:0 0 12px rgba(255,42,42,.8),0 0 35px rgba(255,42,42,.3),0 2px 6px rgba(0,0,0,1);}
+  50%{text-shadow:0 0 22px rgba(255,60,60,1),0 0 60px rgba(255,42,42,.6),0 2px 6px rgba(0,0,0,1);}
+}
+.goal-val{
+  font-size:11px;font-weight:700;letter-spacing:1px;
+  color:rgba(255,255,255,.8);
+  text-shadow:0 1px 4px rgba(0,0,0,1),0 0 2px rgba(0,0,0,1);
+}
+
+/* ── ROW 3: last donor ── */
+.row-donor{
+  display:flex;align-items:center;gap:0;
+  border-top:1px solid rgba(255,42,42,.12);
+  padding-top:5px;
+}
+.donor-label{
+  font-size:7.5px;font-weight:900;letter-spacing:5px;text-transform:uppercase;
+  color:rgba(255,100,70,1);flex-shrink:0;margin-right:14px;
+  text-shadow:0 1px 4px rgba(0,0,0,1);
+}
+.donor-gem{
+  width:5px;height:5px;background:#ff2a2a;transform:rotate(45deg);
+  flex-shrink:0;margin-right:12px;
+  box-shadow:0 0 8px #ff2a2a,0 0 16px rgba(255,42,42,.5);
+}
+.donor-name{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:20px;letter-spacing:2px;text-transform:uppercase;
+  color:#ffffff;
+  text-shadow:0 0 14px rgba(255,42,42,.5),0 2px 6px rgba(0,0,0,1),0 0 2px rgba(0,0,0,1);
+}
+.donor-amt{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:20px;letter-spacing:1px;
+  color:#ff4040;margin-left:14px;
+  text-shadow:0 0 16px rgba(255,42,42,1),0 0 35px rgba(255,42,42,.5),0 2px 6px rgba(0,0,0,1);
+}
+</style>
+</head>
+<body>
+
+<canvas id="c" width="1000" height="140"></canvas>
+
+<div class="panel"></div>
+<div class="accent"></div>
+
+<div class="content">
+  <!-- ROW 1: label -->
+  <div class="row-label">
+    <div class="dot"></div>
+    <span class="goal-label" contenteditable="true" spellcheck="false">Напиши цель здесь</span>
+    <div class="label-line"></div>
+  </div>
+
+  <!-- ROW 2: bar zone -->
+  <div class="bar-zone">
+    <!-- Left: current amount -->
+    <div class="cur-block">
+      <span class="cur-val" id="cur">0₽</span>
+    </div>
+
+    <!-- Center: bar + milestones -->
+    <div class="track-wrap">
+      <div class="ms-row">
+        <span class="ms-tag" id="ml25" style="left:25%">1 250₽</span>
+        <span class="ms-tag" id="ml50" style="left:50%">2 500₽</span>
+        <span class="ms-tag" id="ml75" style="left:75%">3 750₽</span>
+      </div>
+      <div class="track" id="track">
+        <div class="fill" id="fill" style="width:0%">
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="ms" id="m25" style="left:25%"><div class="ms-gem"></div></div>
+        <div class="ms" id="m50" style="left:50%"><div class="ms-gem"></div></div>
+        <div class="ms" id="m75" style="left:75%"><div class="ms-gem"></div></div>
+        <div class="ecap ecap-l"></div>
+        <div class="ecap ecap-r" id="ecapR"></div>
+      </div>
+    </div>
+
+    <!-- Right: pct + goal -->
+    <div class="goal-block">
+      <span class="pct-val" id="pct">0%</span>
+      <span class="goal-val" id="goal">/ 5 000₽</span>
+    </div>
+  </div>
+
+  <!-- ROW 3: last donor -->
+  <div class="row-donor">
+    <span class="donor-label">Последний донат</span>
+    <div class="donor-gem"></div>
+    <span class="donor-name" id="lastName">—</span>
+    <span class="donor-amt" id="lastAmt"></span>
+  </div>
+</div>
+
+<script>
+/* ── STATE ── */
+let current=0;
+const GOAL=5000;
+let displayCur=0;
+
+/* ── CANVAS ── */
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const W=1000,H=140;
+let pts=[];
+
+function burst(x,y,n=30){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=1.5+Math.random()*5;
+    const sym=Math.random()>.65?['◆','◇','✦','★'][Math.floor(Math.random()*4)]:null;
+    pts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-.5,
+      r:.5+Math.random()*2,life:1,sym,rot:Math.random()*Math.PI*2,
+      rs:(Math.random()-.5)*.12,
+      c:Math.random()>.35?'255,42,42':'255,120,50'});
+  }
+}
+
+let last=0;
+(function frame(ts){
+  const dt=Math.min(ts-last,40)/16;last=ts;
+  cx.clearRect(0,0,W,H);
+  for(let i=pts.length-1;i>=0;i--){
+    const p=pts[i];
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.12*dt;p.life-=.022*dt;p.rot+=p.rs;
+    if(p.life<=0){pts.splice(i,1);continue;}
+    cx.save();cx.globalAlpha=p.life*p.life*.85;
+    if(p.sym){
+      cx.font=`${5+p.r*3}px Arial`;cx.fillStyle=`rgba(${p.c},1)`;
+      cx.textAlign='center';cx.textBaseline='middle';
+      cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillText(p.sym,0,0);
+    } else {
+      cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(${p.c},${p.life})`;cx.fill();
+    }
+    cx.restore();
+  }
+  requestAnimationFrame(frame);
+})(0);
+
+/* ── ELEMENTS ── */
+const fillEl =document.getElementById('fill');
+const curEl  =document.getElementById('cur');
+const pctEl  =document.getElementById('pct');
+const lnEl   =document.getElementById('lastName');
+const laEl   =document.getElementById('lastAmt');
+const m25    =document.getElementById('m25');
+const m50    =document.getElementById('m50');
+const m75    =document.getElementById('m75');
+const ml25   =document.getElementById('ml25');
+const ml50   =document.getElementById('ml50');
+const ml75   =document.getElementById('ml75');
+const tip    =document.getElementById('tip');
+const ecapR  =document.getElementById('ecapR');
+
+function fmt(n){
+  return n.toLocaleString('ru-RU')+'₽';
+}
+
+function updateUI(){
+  const pct=Math.min(current/GOAL,1);
+  const pctDisp=Math.round(pct*100);
+
+  /* animate counter */
+  const start=displayCur,end=current,t0=performance.now(),dur=900;
+  (function tick(now){
+    const p=Math.min((now-t0)/dur,1);
+    const v=Math.round(start+(end-start)*(1-Math.pow(1-p,3)));
+    curEl.textContent=fmt(v);
+    if(p<1)requestAnimationFrame(tick);else displayCur=end;
+  })(performance.now());
+
+  fillEl.style.width=(pct*100)+'%';
+  pctEl.textContent=pctDisp+'%';
+  tip.style.display=pct>0&&pct<1?'block':'none';
+
+  const r25=current>=GOAL*.25, r50=current>=GOAL*.5, r75=current>=GOAL*.75;
+  m25.className='ms'+(r25?' hit':'');
+  m50.className='ms'+(r50?' hit':'');
+  m75.className='ms'+(r75?' hit':'');
+  ml25.className='ms-tag'+(r25?' hit':'');
+  ml50.className='ms-tag'+(r50?' hit':'');
+  ml75.className='ms-tag'+(r75?' hit':'');
+
+  if(pct>=1) ecapR.classList.add('full');
+  else ecapR.classList.remove('full');
+
+  const tipX=22+pct*(W-44);
+  burst(tipX,H/2,20);
+}
+
+/* ── DONATE API ── */
+window.donate=function(name,amount){
+  current=Math.min(current+amount,GOAL);
+  lnEl.textContent=name;
+  laEl.textContent='+'+fmt(amount);
+  updateUI();
+  const pct=current/GOAL;
+  if(pct>=.25&&(current-amount)<GOAL*.25) burst(W*.25,H/2,50);
+  if(pct>=.5 &&(current-amount)<GOAL*.5 ) burst(W*.5, H/2,60);
+  if(pct>=.75&&(current-amount)<GOAL*.75) burst(W*.75,H/2,70);
+  if(pct>=1)  {burst(W*.5,H/2,100);burst(W*.3,H/2,50);burst(W*.7,H/2,50);}
+};
+window.setGoal=function(g){document.getElementById('goal').textContent='/ '+fmt(g);};
+window.reset=function(){current=0;displayCur=0;lnEl.textContent='—';laEl.textContent='';updateUI();};
+
+/* ── STREAMELEMENTS ── */
+const SE_TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjaXRhZGVsIiwiZXhwIjoxNzk3Mzg0NTM0LCJqdGkiOiIxNzdlMGE0Yi05NDM1LTQ1YzItOTE2Zi1lZDZjNGJkNjBhMjIiLCJjaGFubmVsIjoiNjViOGJlM2ZhMGEyZDFmOGUxYTIyYmUyIiwicm9sZSI6Im93bmVyIiwiYXV0aFRva2VuIjoiVGpjV25CZDlfUEY1NnRJdlRUZkRic3c0RnFOb2Z2al9QaW1DVVZCb2ozRFZ1ZE8tIiwidXNlciI6IjY1YjhiZTNmYTBhMmQxZjhlMWEyMmJlMSIsInVzZXJfaWQiOiI1NzZmOTY1ZS04ZjE1LTRmZjItYmM5NC0yZTgyYTcwY2YzMDQiLCJ1c2VyX3JvbGUiOiJjcmVhdG9yIiwicHJvdmlkZXIiOiJ0d2l0Y2giLCJwcm92aWRlcl9pZCI6Ijg2OTIxOTkzNCIsImNoYW5uZWxfaWQiOiJhNzM5Y2RmZS04Nzg3LTRmN2EtOTYzMC03OWM5ZGUwYTEzZGMiLCJjcmVhdG9yX2lkIjoiNjU5NmFiZDUtYjM4ZS00YmQxLWJjNGMtYmVkODk2ODdjNWRmIn0.gLHupjWLdqLiOj8YJMSJZBA4akI-M8ia8_p2VBjQ8M0';
+
+/* ── DONATIONALERTS proxy ── */
+(function initSockets(){
+  const script=document.createElement('script');
+  script.src='https://cdn.socket.io/4.7.2/socket.io.min.js';
+  script.onload=()=>{
+    (function connectSE(){
+      const s=io('https://realtime.streamelements.com',{transports:['websocket']});
+      s.on('connect',()=>{s.emit('authenticate',{method:'jwt',token:SE_TOKEN});});
+      s.on('event',({type,data:d})=>{
+        if(type==='tip')   window.donate(d.username,parseFloat(d.amount)||0);
+        if(type==='cheer') window.donate(d.username,parseFloat(d.amount)||0);
+      });
+      s.on('disconnect',()=>setTimeout(connectSE,5000));
+    })();
+
+    (function initDA(){
+      const PROXY='http://localhost:7890';
+      let daOk=false;
+      function pollDA(){
+        fetch(PROXY+'/donation')
+          .then(r=>r.json())
+          .then(({donations})=>{
+            daOk=true;
+            const seen=window._daSeen||(window._daSeen=new Set());
+            donations.forEach(w=>{
+              const ts=w?.ts,obj=w?.d||w;
+              if(ts&&seen.has(ts))return;if(ts)seen.add(ts);
+              if(seen.size>200)seen.delete(seen.values().next().value);
+              const d=obj?.result?.data?.data||obj?.data?.data||obj?.data||obj;
+              if(!d||!d.amount)return;
+              window.donate(d.username||d.name||'Аноним',parseFloat(d.amount)||0);
+            });
+          })
+          .catch(()=>{daOk=false;});
+      }
+      setInterval(pollDA,2000);pollDA();
+    })();
+  };
+  document.head.appendChild(script);
+})();
+</script>
+</body>
+</html>

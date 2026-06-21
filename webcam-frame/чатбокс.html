@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{width:420px;height:100vh;background:transparent;overflow:hidden;font-family:'Montserrat',sans-serif;}
+
+#feed{
+  position:fixed;bottom:0;left:0;right:0;top:0;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:6px;
+  padding:12px 10px;
+  overflow:hidden;
+}
+
+.msg{
+  display:flex;gap:10px;align-items:flex-start;
+  background:rgba(3,3,3,0.88);
+  border:1px solid rgba(255,42,42,0.2);
+  border-left:2px solid rgba(255,42,42,0.7);
+  padding:9px 12px 9px 11px;
+  opacity:0;transform:translateX(30px) scale(.97);
+  animation:msgIn .38s cubic-bezier(.16,1,.3,1) forwards;
+  position:relative;overflow:hidden;flex-shrink:0;
+  min-width:0;width:100%;
+}
+.msg::before{
+  content:'';position:absolute;top:0;left:-80%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.03),transparent);
+  animation:sweep .7s .2s ease forwards;
+}
+@keyframes sweep{to{left:140%;}}
+@keyframes msgIn{to{opacity:1;transform:translateX(0) scale(1);}}
+
+.msg.vip   { border-left-color:#ff2a2a; }
+.msg.mod   { border-left-color:#4a90e2; }
+.msg.sub   { border-left-color:#c0a060; }
+
+.avatar{
+  flex-shrink:0;width:28px;height:28px;border-radius:50%;
+  background:rgba(255,42,42,0.12);border:1px solid rgba(255,42,42,0.3);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Cinzel',serif;font-size:11px;font-weight:700;color:#ff2a2a;
+  margin-top:1px;
+}
+.body{flex:1;min-width:0;}
+.meta{display:flex;align-items:center;gap:7px;margin-bottom:4px;}
+.badge{
+  font-size:6.5px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;
+  padding:2px 6px;border-radius:2px;flex-shrink:0;
+}
+.badge-mod  {background:rgba(74,144,226,.15);color:rgba(74,144,226,.9);border:1px solid rgba(74,144,226,.2);}
+.badge-sub  {background:rgba(192,160,96,.12);color:rgba(192,160,96,.85);border:1px solid rgba(192,160,96,.18);}
+.badge-vip  {background:rgba(255,42,42,.12);color:rgba(255,100,100,.9);border:1px solid rgba(255,42,42,.22);}
+
+.name{
+  font-family:'Cinzel',serif;font-size:11px;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.name-default{color:#ff2a2a;}
+.name-mod    {color:#6aaaf0;}
+.name-sub    {color:#d4b070;}
+.name-vip    {color:#ff5555;}
+
+.time{
+  margin-left:auto;font-size:8px;font-weight:500;letter-spacing:1px;
+  color:rgba(255,255,255,.2);flex-shrink:0;
+}
+.text{
+  font-size:12px;font-weight:400;line-height:1.5;
+  color:rgba(255,255,255,.72);word-break:break-word;
+}
+.text em{color:rgba(255,42,42,.85);font-style:normal;font-weight:600;}
+</style>
+</head>
+<body>
+<div id="feed"></div>
+
+<script>
+const feed=document.getElementById('feed');
+const MAX=200; // храним до 200 сообщений в DOM
+
+/* ── НАСТРОЙКИ ── */
+const CHANNELS=['eddiemi11er','d1ctor__','evilcrop']; // каналы для чтения
+
+/* ── ВРЕМЯ ── */
+function now(){const d=new Date();return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;}
+
+/* подсветка @упоминаний и эмоутов */
+function fmt(txt){
+  return txt
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/@(\w+)/g,'<em>@$1</em>')
+    .replace(/\b(Pog|PogChamp|LUL|KEKW|Clap|5Head|LULW|monkaS|OMEGALUL|EZ|PauseChamp)\b/g,'<em>$1</em>');
+}
+
+function addMsg(name, text, role){
+  const el=document.createElement('div');
+  el.className='msg'+(role?' '+role:'');
+  el.innerHTML=`
+    <div class="avatar">${name[0].toUpperCase()}</div>
+    <div class="body">
+      <div class="meta">
+        ${role==='mod'?'<span class="badge badge-mod">MOD</span>':''}
+        ${role==='sub'?'<span class="badge badge-sub">SUB</span>':''}
+        ${role==='vip'?'<span class="badge badge-vip">VIP</span>':''}
+        <span class="name name-${role||'default'}">${name}</span>
+        <span class="time">${now()}</span>
+      </div>
+      <div class="text">${fmt(text)}</div>
+    </div>`;
+  feed.appendChild(el);
+  while(feed.children.length>MAX){
+    const first=feed.firstChild;
+    if(first){first.style.transition='opacity .3s';first.style.opacity='0';setTimeout(()=>first.remove(),300);}
+  }
+}
+
+/* ── ПАРСЕР TWITCH IRC ТЕГОВ ── */
+function parseTags(raw){
+  const t={};
+  raw.split(';').forEach(p=>{const[k,v]=p.split('=');t[k]=v||'';});
+  return t;
+}
+
+function getRole(tags){
+  const b=tags['badges']||'';
+  if(b.includes('broadcaster')) return 'vip';
+  if(b.includes('moderator'))   return 'mod';
+  if(b.includes('vip'))         return 'vip';
+  if(b.includes('subscriber') || (tags['badge-info']||'').includes('subscriber')) return 'sub';
+  return '';
+}
+
+/* ── ПОДКЛЮЧЕНИЕ К TWITCH IRC ── */
+function connect(){
+  const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+
+  ws.onopen=()=>{
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send('NICK justinfan71234'); // анонимный вход — токен не нужен
+    ws.send(`JOIN ${CHANNELS.map(c=>'#'+c).join(',')}`);
+    console.log(`[Twitch IRC] Подключено к ${CHANNELS.map(c=>'#'+c).join(', ')}`);
+  };
+
+  ws.onmessage=({data})=>{
+    data.split('\r\n').forEach(line=>{
+      if(!line) return;
+
+      /* PING — обязательный ответ чтобы не отключили */
+      if(line.startsWith('PING')){ws.send('PONG :tmi.twitch.tv');return;}
+
+      /* парсим теги */
+      let tags={}, rest=line;
+      if(line.startsWith('@')){
+        const sp=line.indexOf(' ');
+        tags=parseTags(line.slice(1,sp));
+        rest=line.slice(sp+1);
+      }
+
+      /* только PRIVMSG (обычные сообщения чата) */
+      const m=rest.match(/^:\w+!\w+@\w+\.tmi\.twitch\.tv PRIVMSG #\w+ :(.+)$/);
+      if(!m) return;
+
+      const name=tags['display-name']||tags['login']||'Аноним';
+      const text=m[1];
+      const role=getRole(tags);
+
+      addMsg(name, text, role);
+    });
+  };
+
+  ws.onclose=()=>{
+    console.warn('[Twitch IRC] Соединение закрыто, переподключение через 5с...');
+    setTimeout(connect, 5000); // автопереподключение
+  };
+
+  ws.onerror=(e)=>console.error('[Twitch IRC] Ошибка:', e);
+}
+
+connect();
+
+/* Внешний API (можно вызывать вручную из OBS или других скриптов) */
+window.addChatMessage=(name,text,role='')=>addMsg(name,text,role);
+</script>
+</body>
+</html>

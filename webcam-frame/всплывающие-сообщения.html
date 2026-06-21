@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{width:1920px;height:1080px;background:transparent;overflow:hidden;}
+canvas{position:absolute;inset:0;pointer-events:none;z-index:0;}
+
+/* ══ ЦЕНТРАЛЬНЫЙ АЛЕРТ ══ */
+#alert-wrap{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:10;
+  width:700px;
+  pointer-events:none;
+}
+
+.al-card{
+  position:relative;
+  background:linear-gradient(160deg,rgba(10,8,14,.97),rgba(4,3,8,.99));
+  border:1px solid rgba(255,255,255,.07);
+  overflow:hidden;
+  clip-path:polygon(0 0,calc(100% - 24px) 0,100% 24px,100% 100%,24px 100%,0 calc(100% - 24px));
+
+  /* скрыто по умолчанию */
+  opacity:0;
+  transform:scale(.6) translateY(40px);
+  transition:none;
+}
+
+/* Верхняя полоска */
+.al-topbar{
+  height:3px;
+  background:linear-gradient(90deg,transparent,#ff2a2a 20%,#ff6644 60%,#ff2a2a 85%,transparent);
+  box-shadow:0 0 24px #ff2a2a,0 0 60px rgba(255,42,42,.4);
+}
+
+/* Угловые акценты */
+.c{position:absolute;width:14px;height:14px;z-index:6;}
+.c.tl{top:3px;left:0;border-left:2px solid rgba(255,42,42,.7);}
+.c.tr{top:3px;right:0;border-right:2px solid rgba(255,42,42,.7);}
+.c.bl{bottom:0;left:0;border-bottom:1px solid rgba(255,42,42,.3);border-left:1px solid rgba(255,42,42,.3);}
+.c.br{bottom:0;right:0;border-bottom:1px solid rgba(255,42,42,.3);border-right:1px solid rgba(255,42,42,.3);}
+
+/* Фоновое свечение */
+.glow-bg{
+  position:absolute;left:50%;top:0;transform:translateX(-50%);
+  width:500px;height:280px;
+  background:radial-gradient(ellipse,rgba(255,42,42,.1) 0%,transparent 70%);
+  pointer-events:none;z-index:0;
+}
+
+/* Sweep-вспышка */
+.sweep{
+  position:absolute;inset:0;z-index:8;pointer-events:none;
+  background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.1),transparent 80%);
+  transform:translateX(-140%);
+}
+
+/* ── КАРТИНКА ВВЕРХУ ── */
+.al-image-wrap{
+  position:relative;z-index:1;
+  display:flex;justify-content:center;
+  padding:28px 0 0;
+}
+.al-image{
+  width:110px;height:110px;border-radius:50%;
+  border:3px solid #ff2a2a;
+  box-shadow:0 0 28px #ff2a2a,0 0 70px rgba(255,42,42,.3),inset 0 0 20px rgba(255,42,42,.08);
+  object-fit:cover;
+  background:#111;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+  animation:img-pulse 2s ease-in-out infinite;
+}
+.al-image img{width:100%;height:100%;object-fit:cover;display:block;}
+.al-image-fallback{
+  font-size:42px;line-height:1;
+}
+/* Кольца вокруг картинки */
+.al-image-ring{
+  position:absolute;
+  width:130px;height:130px;
+  border-radius:50%;
+  border:1px solid rgba(255,42,42,.35);
+  animation:ring-rot 4s linear infinite;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+}
+.al-image-ring2{
+  position:absolute;
+  width:152px;height:152px;
+  border-radius:50%;
+  border:1px dashed rgba(255,42,42,.15);
+  animation:ring-rot 7s linear infinite reverse;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+}
+@keyframes ring-rot{to{transform:translate(-50%,-50%) rotate(360deg);}}
+@keyframes img-pulse{
+  0%,100%{box-shadow:0 0 22px #ff2a2a,0 0 60px rgba(255,42,42,.25);}
+  50%{box-shadow:0 0 42px #ff2a2a,0 0 100px rgba(255,42,42,.5);}
+}
+
+/* ── ТЕКСТОВЫЙ БЛОК ── */
+.al-body{
+  position:relative;z-index:1;
+  padding:20px 32px 10px;
+  text-align:center;
+}
+
+.ev-label{
+  font-family:'Montserrat',sans-serif;
+  font-size:8px;font-weight:900;letter-spacing:7px;text-transform:uppercase;
+  color:#ff2a2a;opacity:.6;
+  display:flex;align-items:center;justify-content:center;gap:14px;
+  margin-bottom:10px;
+}
+.ev-label::before,.ev-label::after{
+  content:'';flex:1;max-width:80px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,42,42,.4));
+}
+.ev-label::after{background:linear-gradient(90deg,rgba(255,42,42,.4),transparent);}
+
+.donor-name{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:72px;letter-spacing:4px;text-transform:uppercase;
+  color:#fff;line-height:.9;
+  text-shadow:0 0 50px rgba(255,42,42,.7),0 4px 0 rgba(0,0,0,.9);
+  margin-bottom:6px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+.donor-amount{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:40px;letter-spacing:3px;
+  color:#ff2a2a;line-height:1;
+  text-shadow:0 0 28px #ff2a2a,0 0 70px rgba(255,42,42,.4);
+  animation:amt-glow 1.8s ease-in-out infinite;
+  margin-bottom:16px;
+}
+@keyframes amt-glow{
+  0%,100%{text-shadow:0 0 22px #ff2a2a,0 0 50px rgba(255,42,42,.3);}
+  50%{text-shadow:0 0 46px #ff2a2a,0 0 100px #ff2a2a;}
+}
+
+/* Сообщение */
+.donor-msg-wrap{
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.07);
+  border-left:2px solid rgba(255,42,42,.5);
+  padding:10px 16px;
+  margin-bottom:16px;
+  text-align:left;
+}
+.donor-msg-label{
+  font-size:7px;font-weight:900;letter-spacing:4px;text-transform:uppercase;
+  color:rgba(255,42,42,.5);margin-bottom:6px;display:block;
+}
+.donor-msg{
+  font-family:'Montserrat',sans-serif;
+  font-size:14px;font-weight:500;
+  color:rgba(255,255,255,.75);
+  line-height:1.55;
+  word-break:break-word;
+  white-space:pre-wrap;
+}
+
+/* TTS индикатор */
+.tts-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:8px;font-weight:800;letter-spacing:3px;text-transform:uppercase;
+  color:rgba(255,42,42,.5);
+  margin-bottom:14px;
+}
+.tts-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:#ff2a2a;
+  animation:tts-blink .7s ease-in-out infinite;
+}
+@keyframes tts-blink{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.3;transform:scale(.6);}}
+
+/* Таймер */
+.al-timer{height:2px;background:rgba(255,255,255,.04);}
+.al-timer-fill{
+  height:100%;width:100%;transform-origin:left;
+  background:linear-gradient(90deg,rgba(255,42,42,.3),#ff2a2a,#ff6644);
+  box-shadow:0 0 12px #ff2a2a;
+}
+
+/* ══ АНИМАЦИИ КАРТОЧКИ ══ */
+@keyframes cardIn{
+  0%  {opacity:0;transform:scale(.55) translateY(50px);filter:brightness(2.5);}
+  55% {opacity:1;transform:scale(1.04) translateY(-6px);filter:brightness(1.3);}
+  100%{opacity:1;transform:scale(1) translateY(0);filter:brightness(1);}
+}
+@keyframes cardOut{
+  0%  {opacity:1;transform:scale(1) translateY(0);}
+  100%{opacity:0;transform:scale(.7) translateY(-40px);filter:brightness(2);}
+}
+@keyframes sweepAnim{to{transform:translateX(160%);}}
+
+.al-card.show{animation:cardIn .6s cubic-bezier(.16,1,.3,1) forwards;}
+.al-card.show .al-timer-fill{animation:countdown var(--dur,8s) .15s linear forwards;}
+.al-card.show .sweep{animation:sweepAnim .9s .3s ease forwards;}
+@keyframes countdown{0%{transform:scaleX(1);}100%{transform:scaleX(0);}}
+
+.al-card.hide{animation:cardOut .4s cubic-bezier(.6,0,1,.5) forwards;}
+
+/* ══ RAID ══ */
+.raid-wrap{
+  position:absolute;bottom:80px;left:50%;
+  transform:translateX(-50%);
+  width:1100px;z-index:20;opacity:0;pointer-events:none;
+}
+.raid-wrap.show{animation:raidIn .65s cubic-bezier(.1,.9,.2,1.1) forwards;}
+.raid-wrap.hide{animation:raidOut .4s ease-in forwards;}
+@keyframes raidIn{0%{transform:translateX(-50%) scale(.65) translateY(60px);opacity:0;filter:brightness(3);}60%{transform:translateX(-50%) scale(1.03) translateY(-4px);opacity:1;filter:brightness(1.4);}100%{transform:translateX(-50%) scale(1) translateY(0);opacity:1;filter:brightness(1);}}
+@keyframes raidOut{0%{transform:translateX(-50%) scale(1);opacity:1;}100%{transform:translateX(-50%) scale(1.08) translateY(-20px);opacity:0;}}
+.raid-shell{
+  background:linear-gradient(135deg,rgba(4,4,8,.99),rgba(10,0,0,.99));
+  border:1px solid rgba(255,40,40,.4);border-top:3px solid #ff2a2a;
+  box-shadow:0 0 80px rgba(255,40,40,.3),0 0 160px rgba(255,40,40,.1);
+  padding:40px 64px 36px;text-align:center;position:relative;overflow:hidden;
+}
+.raid-tag{font-family:'Montserrat',sans-serif;font-size:9px;font-weight:900;letter-spacing:12px;text-transform:uppercase;color:rgba(255,60,60,.65);display:block;margin-bottom:16px;}
+.raid-name{font-family:'Bebas Neue',sans-serif;font-size:88px;letter-spacing:10px;text-transform:uppercase;color:#fff;display:block;line-height:1;text-shadow:0 0 40px rgba(255,40,40,.9),0 0 100px rgba(255,40,40,.4);animation:raidGlow 1s ease-in-out infinite;}
+@keyframes raidGlow{0%,100%{text-shadow:0 0 30px rgba(255,40,40,.8),0 0 80px rgba(255,40,40,.3);}50%{text-shadow:0 0 60px #ff2a2a,0 0 120px rgba(255,40,40,.6);}}
+.raid-count{font-family:'Montserrat',sans-serif;font-size:14px;font-weight:700;letter-spacing:8px;text-transform:uppercase;color:rgba(255,255,255,.35);display:block;margin-top:10px;}
+.raid-dots{display:flex;justify-content:center;gap:12px;margin-top:22px;}
+.raid-d{width:9px;height:9px;background:#ff2a2a;transform:rotate(45deg);animation:dp .55s ease-in-out infinite alternate;}
+.raid-d:nth-child(1){animation-delay:0s}.raid-d:nth-child(2){animation-delay:.09s}.raid-d:nth-child(3){animation-delay:.18s}.raid-d:nth-child(4){animation-delay:.27s}.raid-d:nth-child(5){animation-delay:.18s}.raid-d:nth-child(6){animation-delay:.09s}.raid-d:nth-child(7){animation-delay:0s}
+@keyframes dp{0%{box-shadow:0 0 4px rgba(255,40,40,.4);transform:rotate(45deg) scale(1);}100%{box-shadow:0 0 18px #ff2a2a,0 0 40px rgba(255,40,40,.5);transform:rotate(45deg) scale(2);}}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+
+<!-- ══ ЦЕНТРАЛЬНЫЙ АЛЕРТ ══ -->
+<div id="alert-wrap">
+  <div class="al-card" id="al-card">
+    <div class="c tl"></div><div class="c tr"></div>
+    <div class="c bl"></div><div class="c br"></div>
+    <div class="glow-bg"></div>
+    <div class="sweep"></div>
+    <div class="al-topbar"></div>
+
+    <!-- КАРТИНКА -->
+    <div class="al-image-wrap">
+      <div style="position:relative;display:inline-block;">
+        <div class="al-image-ring"></div>
+        <div class="al-image-ring2"></div>
+        <div class="al-image" id="al-img">
+          <!-- Если IMAGE_URL задан — покажет картинку, иначе эмодзи -->
+          <span class="al-image-fallback" id="al-img-fallback">💸</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ТЕЛО -->
+    <div class="al-body">
+      <div class="ev-label" id="ev-label">Donation</div>
+      <div class="donor-name" id="d-name">ИМЯДОНАТЕРА</div>
+      <div class="donor-amount" id="d-amount">100₽</div>
+
+      <!-- СООБЩЕНИЕ (скрывается если пустое) -->
+      <div class="donor-msg-wrap" id="msg-wrap">
+        <span class="donor-msg-label">Сообщение</span>
+        <div class="donor-msg" id="d-msg">Текст сообщения от донатера</div>
+      </div>
+
+      <!-- TTS индикатор (показывается если TTS включён) -->
+      <div class="tts-badge" id="tts-badge" style="display:none;">
+        <div class="tts-dot"></div>
+        Озвучивается
+      </div>
+    </div>
+
+    <div class="al-timer"><div class="al-timer-fill" id="al-timer"></div></div>
+  </div>
+</div>
+
+<!-- ══ РЕЙД ══ -->
+<div class="raid-wrap" id="raidEl">
+  <div class="raid-shell">
+    <span class="raid-tag">◆ &nbsp; Incoming Raid &nbsp; ◆</span>
+    <span class="raid-name" id="raidName">RAIDER</span>
+    <span class="raid-count" id="raidCount">100 raiders incoming</span>
+    <div class="raid-dots">
+      <div class="raid-d"></div><div class="raid-d"></div><div class="raid-d"></div>
+      <div class="raid-d"></div><div class="raid-d"></div><div class="raid-d"></div>
+      <div class="raid-d"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   НАСТРОЙКИ — меняй здесь
+═══════════════════════════════════════ */
+const TTS_ENABLED  = true;        // true = озвучивать сообщения, false = только показывать
+const TTS_LANG     = 'ru-RU';     // язык озвучки (ru-RU / en-US)
+const TTS_RATE     = 0.92;        // скорость речи (0.5 — медленно, 1.5 — быстро)
+const ALERT_DURATION = 8;         // секунд показывать алерт
+const IMAGE_URL    = '';          // путь к картинке (например 'img/logo.png') или оставь '' для эмодзи
+
+/* ══════════════════════════════════════ */
+
+/* ── ИНИЦИАЛИЗАЦИЯ КАРТИНКИ ── */
+if(IMAGE_URL){
+  const img=document.createElement('img');
+  img.src=IMAGE_URL;img.alt='';
+  const wrap=document.getElementById('al-img');
+  wrap.innerHTML='';
+  wrap.appendChild(img);
+}
+
+/* ── ЧАСТИЦЫ ── */
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let pts=[];
+function burst(x,y,col,n=70){
+  const syms=['◆','◇','✦','·','★'];
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=3+Math.random()*10;
+    pts.push({x,y,
+      vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,
+      r:1+Math.random()*3,life:1,
+      col,rot:Math.random()*Math.PI*2,rs:(Math.random()-.5)*.18,
+      sym:Math.random()>.4?syms[Math.floor(Math.random()*syms.length)]:null,
+      fs:9+Math.random()*18});
+  }
+}
+let last=0;
+(function frame(ts){
+  const dt=Math.min(ts-last,40);last=ts;
+  cx.clearRect(0,0,1920,1080);
+  for(let i=pts.length-1;i>=0;i--){
+    const p=pts[i];
+    p.x+=p.vx*dt/16;p.y+=p.vy*dt/16;
+    p.vy+=.18*dt/16;
+    p.life-=.017*dt/16;p.rot+=p.rs;
+    if(p.life<=0){pts.splice(i,1);continue;}
+    cx.save();cx.globalAlpha=p.life*p.life;
+    if(p.sym){
+      cx.font=`${p.fs}px Arial`;cx.fillStyle=p.col;
+      cx.textAlign='center';cx.textBaseline='middle';
+      cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillText(p.sym,0,0);
+    }else{
+      cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle=p.col;cx.fill();
+    }
+    cx.restore();
+  }
+  requestAnimationFrame(frame);
+})(0);
+
+/* ── TTS ── */
+function speak(text){
+  if(!TTS_ENABLED||!text) return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=TTS_LANG;u.rate=TTS_RATE;u.volume=1;
+  const badge=document.getElementById('tts-badge');
+  badge.style.display='inline-flex';
+  u.onend=()=>{badge.style.display='none';};
+  window.speechSynthesis.speak(u);
+}
+
+/* ── ОЧЕРЕДЬ АЛЕРТОВ ── */
+const card    =document.getElementById('al-card');
+const raidEl  =document.getElementById('raidEl');
+let queue=[],busy=false;
+
+function showAlert(cfg){
+  if(cfg.type==='raid'){showRaid(cfg);return;}
+
+  /* Заполняем данные */
+  const label ={donation:'Donation',follow:'New Follower',sub:'New Subscriber'}[cfg.type]||'Alert';
+  document.getElementById('ev-label').textContent = label;
+  document.getElementById('d-name').textContent   = cfg.name||'Аноним';
+  document.getElementById('d-amount').textContent = cfg.amount||'';
+  document.getElementById('d-amount').style.display = cfg.amount?'':'none';
+
+  /* Иконка по типу если нет картинки */
+  if(!IMAGE_URL){
+    const icons={donation:'💸',follow:'❤️',sub:'⭐'};
+    document.getElementById('al-img-fallback').textContent = icons[cfg.type]||'💸';
+  }
+
+  /* Сообщение */
+  const msgWrap=document.getElementById('msg-wrap');
+  const msgEl  =document.getElementById('d-msg');
+  if(cfg.message&&cfg.message.trim()){
+    msgEl.textContent=cfg.message;
+    msgWrap.style.display='';
+  }else{
+    msgWrap.style.display='none';
+  }
+
+  /* TTS badge сброс */
+  document.getElementById('tts-badge').style.display='none';
+
+  /* Таймер длительность */
+  card.style.setProperty('--dur', ALERT_DURATION+'s');
+
+  /* Показываем */
+  card.classList.remove('hide');
+  card.classList.add('show');
+
+  /* Частицы из центра */
+  setTimeout(()=>{
+    burst(960,540,'#ff2a2a',80);
+    burst(960,540,'rgba(255,100,60,.5)',40);
+  },250);
+
+  /* TTS */
+  if(cfg.message) setTimeout(()=>speak(cfg.message), 400);
+
+  /* Скрываем */
+  setTimeout(()=>{
+    window.speechSynthesis.cancel();
+    document.getElementById('tts-badge').style.display='none';
+    card.classList.remove('show');
+    card.classList.add('hide');
+    setTimeout(()=>{
+      card.classList.remove('hide');
+      next();
+    },500);
+  }, (ALERT_DURATION+0.5)*1000);
+}
+
+function showRaid(cfg){
+  document.getElementById('raidName').textContent=cfg.name||'RAIDER';
+  document.getElementById('raidCount').textContent=`${cfg.count||0} raiders incoming`;
+  raidEl.classList.remove('hide');raidEl.classList.add('show');
+  burst(960,540,'#ff2a2a',120,['◆','★','✦','◇','·']);
+  setTimeout(()=>{
+    raidEl.classList.remove('show');raidEl.classList.add('hide');
+    setTimeout(()=>{raidEl.classList.remove('hide');next();},500);
+  },8000);
+}
+
+function next(){busy=false;if(queue.length){busy=true;showAlert(queue.shift());}}
+function trigger(cfg){if(!busy){busy=true;showAlert(cfg);}else{queue.push(cfg);}}
+
+/* ── ПУБЛИЧНЫЙ API ── */
+window.triggerFollow   =(name)          =>trigger({type:'follow',   name});
+window.triggerSub      =(name,tier='')  =>trigger({type:'sub',      name,amount:tier});
+window.triggerDonation =(name,amt,msg)  =>trigger({type:'donation',  name,amount:amt,message:msg});
+window.triggerRaid     =(name,count)    =>trigger({type:'raid',      name,count});
+
+/* ── STREAMELEMENTS ── */
+const SE_TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjaXRhZGVsIiwiZXhwIjoxNzk3Mzg0NTM0LCJqdGkiOiIxNzdlMGE0Yi05NDM1LTQ1YzItOTE2Zi1lZDZjNGJkNjBhMjIiLCJjaGFubmVsIjoiNjViOGJlM2ZhMGEyZDFmOGUxYTIyYmUyIiwicm9sZSI6Im93bmVyIiwiYXV0aFRva2VuIjoiVGpjV25CZDlfUEY1NnRJdlRUZkRic3c0RnFOb2Z2al9QaW1DVVZCb2ozRFZ1ZE8tIiwidXNlciI6IjY1YjhiZTNmYTBhMmQxZjhlMWEyMmJlMSIsInVzZXJfaWQiOiI1NzZmOTY1ZS04ZjE1LTRmZjItYmM5NC0yZTgyYTcwY2YzMDQiLCJ1c2VyX3JvbGUiOiJjcmVhdG9yIiwicHJvdmlkZXIiOiJ0d2l0Y2giLCJwcm92aWRlcl9pZCI6Ijg2OTIxOTkzNCIsImNoYW5uZWxfaWQiOiJhNzM5Y2RmZS04Nzg3LTRmN2EtOTYzMC03OWM5ZGUwYTEzZGMiLCJjcmVhdG9yX2lkIjoiNjU5NmFiZDUtYjM4ZS00YmQxLWJjNGMtYmVkODk2ODdjNWRmIn0.gLHupjWLdqLiOj8YJMSJZBA4akI-M8ia8_p2VBjQ8M0';
+
+(function(){
+  const sc=document.createElement('script');
+  sc.src='https://cdn.socket.io/4.7.2/socket.io.min.js';
+  sc.onload=()=>{
+    /* SE */
+    (function SE(){
+      const s=io('https://realtime.streamelements.com',{transports:['websocket']});
+      s.on('connect',()=>s.emit('authenticate',{method:'jwt',token:SE_TOKEN}));
+      s.on('event',({type,data:d})=>{
+        if(type==='follow')     window.triggerFollow(d.username);
+        if(type==='subscriber') window.triggerSub(d.username,d.tier==='prime'?'Prime':d.tier==='2000'?'Tier 2':d.tier==='3000'?'Tier 3':'Tier 1');
+        if(type==='tip')        window.triggerDonation(d.username,`${d.amount}₽`,d.message||'');
+        if(type==='raid')       window.triggerRaid(d.username,d.raiders||d.amount||0);
+        if(type==='cheer')      window.triggerDonation(d.username,`${d.amount} bits`,d.message||'');
+      });
+      s.on('disconnect',()=>setTimeout(SE,5000));
+    })();
+
+    /* DA через прокси */
+    (function DA(){
+      const PROXY='http://localhost:7890';
+      const seen=new Set();
+      function poll(){
+        fetch(PROXY+'/donation').then(r=>r.json()).then(({donations})=>{
+          (donations||[]).forEach(w=>{
+            const ts=w?.ts,obj=w?.d||w;
+            if(ts&&seen.has(ts))return;if(ts)seen.add(ts);
+            if(seen.size>200)seen.delete(seen.values().next().value);
+            const d=obj?.result?.data?.data||obj?.data?.data||obj?.data||obj;
+            if(!d?.amount)return;
+            const name=d.username||d.name||'Аноним';
+            const amt=parseFloat(d.amount)||0;
+            const cur=d.currency||'RUB';
+            const sign=cur==='RUB'?'₽':cur==='USD'?'$':cur==='EUR'?'€':cur;
+            const msg=d.message||'';
+            window.triggerDonation(name,`${amt}${sign}`,msg);
+          });
+        }).catch(()=>{});
+      }
+      setInterval(poll,2000);poll();
+    })();
+  };
+  document.head.appendChild(sc);
+})();
+</script>
+</body>
+</html>

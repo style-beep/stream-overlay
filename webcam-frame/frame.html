@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cinzel+Decorative:wght@400;700&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  width: 560px;
+  height: 380px;
+  background: transparent;
+  overflow: hidden;
+}
+.root { position:relative; width:560px; height:380px; }
+canvas { position:absolute; top:0; left:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<div class="root">
+  <canvas id="c" width="560" height="380"></canvas>
+</div>
+<script>
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+const W = 560, H = 380;
+
+const F  = { x:14, y:14, w:532, h:352 };
+const F2 = { x:22, y:22, w:516, h:336 };
+const PER = 2*(F.w+F.h);
+
+function onP(t) {
+  const p = ((t%PER)+PER)%PER;
+  if (p < F.w)         return { x:F.x+p,              y:F.y         };
+  if (p < F.w+F.h)     return { x:F.x+F.w,            y:F.y+(p-F.w) };
+  if (p < 2*F.w+F.h)   return { x:F.x+F.w-(p-F.w-F.h),y:F.y+F.h    };
+  return                      { x:F.x,                 y:F.y+F.h-(p-2*F.w-F.h) };
+}
+
+const SYMS = ['◆','◇','▸','✦','·','▪','◈','✧','▷','★'];
+const runners = Array.from({length:24},(_,i)=>({
+  sym:SYMS[i%SYMS.length], off:(PER/24)*i,
+  spd:70+Math.random()*50, op:0.38+Math.random()*0.42,
+  sz:7+Math.random()*4,    ph:Math.random()*Math.PI*2
+}));
+const slow = Array.from({length:10},(_,i)=>({
+  sym:['◇','·','▪','◆','✦'][i%5], off:(PER/10)*i,
+  spd:-38, op:.14, sz:5.5, ph:Math.random()*Math.PI*2
+}));
+const sparks = Array.from({length:22},()=>({
+  pos:Math.random()*PER, life:Math.random(),
+  max:0.3+Math.random()*0.9, sz:0.8+Math.random()*1.8
+}));
+const nodes = [
+  {x:F.x,       y:F.y},     {x:F.x+F.w,   y:F.y},
+  {x:F.x,       y:F.y+F.h}, {x:F.x+F.w,   y:F.y+F.h},
+  {x:F.x+F.w/2, y:F.y},     {x:F.x+F.w/2, y:F.y+F.h},
+  {x:F.x,       y:F.y+F.h/2},{x:F.x+F.w,  y:F.y+F.h/2}
+];
+
+let topZone=null, botZone=null;
+const PAD = 20;
+let last=0, fT=0;
+
+/* ── Инструменты ── */
+function diamond(x,y,r,pulse) {
+  cx.save();
+  cx.fillStyle='#ff2a2a'; cx.globalAlpha=0.6+0.4*pulse;
+  cx.shadowColor='#ff2a2a'; cx.shadowBlur=10*pulse;
+  cx.beginPath(); cx.moveTo(x,y-r); cx.lineTo(x+r,y);
+  cx.lineTo(x,y+r); cx.lineTo(x-r,y); cx.closePath(); cx.fill();
+  cx.restore();
+}
+
+function seg(x1,y1,x2,y2,alpha,horiz) {
+  cx.save(); cx.lineWidth=2.2; cx.lineCap='round'; cx.globalAlpha=alpha;
+  let g = horiz ? cx.createLinearGradient(x1,0,x2,0) : cx.createLinearGradient(0,y1,0,y2);
+  g.addColorStop(0,'#3a0000'); g.addColorStop(.3,'#ff2a2a');
+  g.addColorStop(.5,'#ff5555'); g.addColorStop(.7,'#ff2a2a'); g.addColorStop(1,'#3a0000');
+  cx.strokeStyle=g; cx.shadowColor='#ff2a2a'; cx.shadowBlur=6;
+  cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  cx.restore();
+}
+
+function inZone(p) {
+  if (!topZone||!botZone) return false;
+  const m=16;
+  if (Math.abs(p.y-F.y)<8     && p.x>topZone.x1-m && p.x<topZone.x2+m) return true;
+  if (Math.abs(p.y-(F.y+F.h))<8 && p.x>botZone.x1-m && p.x<botZone.x2+m) return true;
+  return false;
+}
+
+/* ── Рамка ── */
+function drawFrame(t) {
+  const glow = 0.5+0.5*Math.sin(t*2.1);
+
+  /* Вычислить зоны */
+  cx.font = "700 15px 'Cinzel', serif";
+  const twTop = cx.measureText('MILLER FAMILY').width;
+  const topW  = twTop + PAD*2;
+  const topCX = F.x + F.w/2;
+  topZone = { x1:topCX-topW/2-8, x2:topCX+topW/2+8 };
+
+  cx.font = "700 20px 'Cinzel', serif";
+  const wE = cx.measureText('EDDIE').width;
+  cx.font = "400 20px 'Cinzel', serif";
+  const wM = cx.measureText(' MILLER').width;
+  const botW = wE+wM+PAD*2+10;
+  const botCX = F.x + F.w/2;
+  botZone = { x1:botCX-botW/2-8, x2:botCX+botW/2+8 };
+
+  const a = 0.7+0.3*glow;
+
+  /* Стороны */
+  seg(F.x,F.y, topZone.x1-2,F.y, a,true);
+  seg(topZone.x2+2,F.y, F.x+F.w,F.y, a,true);
+  seg(F.x,F.y+F.h, botZone.x1-2,F.y+F.h, a,true);
+  seg(botZone.x2+2,F.y+F.h, F.x+F.w,F.y+F.h, a,true);
+  seg(F.x,F.y, F.x,F.y+F.h, a,false);
+  seg(F.x+F.w,F.y, F.x+F.w,F.y+F.h, a,false);
+
+  /* Тонкий внутренний контур */
+  cx.save(); cx.strokeStyle='#ff2a2a'; cx.lineWidth=0.8;
+  cx.globalAlpha=0.1+0.1*glow;
+  cx.beginPath(); cx.rect(F2.x,F2.y,F2.w,F2.h); cx.stroke(); cx.restore();
+
+  /* Угловые скобы */
+  [[F.x,F.y,1,1],[F.x+F.w,F.y,-1,1],[F.x,F.y+F.h,1,-1],[F.x+F.w,F.y+F.h,-1,-1]]
+  .forEach(([cx_,cy_,sx,sy],i) => {
+    const pu = 0.6+0.4*Math.sin(t*2.2+i*.5);
+    cx.save(); cx.strokeStyle='#ff2a2a'; cx.lineWidth=4.5; cx.lineCap='round';
+    cx.globalAlpha=0.75+0.25*pu; cx.shadowColor='#ff2a2a'; cx.shadowBlur=16*pu;
+    cx.beginPath(); cx.moveTo(cx_+sx*55,cy_); cx.lineTo(cx_,cy_); cx.lineTo(cx_,cy_+sy*55); cx.stroke();
+    cx.restore();
+    cx.save(); cx.strokeStyle='rgba(255,80,80,.25)'; cx.lineWidth=1.5; cx.lineCap='round';
+    cx.beginPath(); cx.moveTo(cx_+sx*47,cy_+sy*8); cx.lineTo(cx_+sx*8,cy_+sy*8); cx.lineTo(cx_+sx*8,cy_+sy*47); cx.stroke(); cx.restore();
+    diamond(cx_,cy_,5+2*pu,pu);
+  });
+
+  nodes.slice(4).forEach((n,i)=>{
+    const pu=0.4+0.4*Math.sin(t*3.2+i*.9);
+    diamond(n.x,n.y,3+2*pu,pu);
+  });
+
+  /* Угловые ореолы */
+  [{x:F.x,y:F.y},{x:F.x+F.w,y:F.y},{x:F.x,y:F.y+F.h},{x:F.x+F.w,y:F.y+F.h}].forEach((c,i)=>{
+    const pu=0.22+0.2*Math.sin(t*2.5+i*.7);
+    const gr=cx.createRadialGradient(c.x,c.y,0,c.x,c.y,42);
+    gr.addColorStop(0,`rgba(255,42,42,${pu})`); gr.addColorStop(1,'rgba(255,0,0,0)');
+    cx.beginPath(); cx.arc(c.x,c.y,42,0,Math.PI*2); cx.fillStyle=gr; cx.fill();
+  });
+}
+
+/* ── Символы ── */
+function drawSymbols(t,dt) {
+  for (const r of runners) {
+    r.off += r.spd*dt/1000;
+    const p = onP(r.off); if (inZone(p)) continue;
+    const pu = 0.55+0.45*Math.sin(t*2.2+r.ph);
+    cx.save(); cx.globalAlpha=r.op*pu;
+    cx.font=`900 ${r.sz}px Montserrat,Arial`;
+    cx.fillStyle=`hsl(${8*Math.sin(t+r.ph)},100%,${48+22*pu}%)`;
+    cx.shadowColor='#ff2a2a'; cx.shadowBlur=10*pu;
+    cx.textAlign='center'; cx.textBaseline='middle';
+    cx.fillText(r.sym,p.x,p.y); cx.restore();
+  }
+  for (const r of slow) {
+    r.off += r.spd*dt/1000;
+    const p = onP(r.off); if (inZone(p)) continue;
+    const pu=0.4+0.3*Math.sin(t*1.4+r.ph);
+    cx.save(); cx.globalAlpha=r.op*pu; cx.font=`${r.sz}px Arial`;
+    cx.fillStyle='#cc2222'; cx.shadowColor='#ff0000'; cx.shadowBlur=3;
+    cx.textAlign='center'; cx.textBaseline='middle';
+    cx.fillText(r.sym,p.x,p.y); cx.restore();
+  }
+}
+
+/* ── Искры + вспышка ── */
+function drawEffects(t,dt) {
+  for (const s of sparks) {
+    s.pos+=52*dt/1000; s.life+=dt/1000;
+    if (s.life>s.max){s.life=0;s.pos=Math.random()*PER;s.max=.3+Math.random()*.9;s.sz=.8+Math.random()*1.8;}
+    const p=onP(s.pos); if (inZone(p)) continue;
+    const pr=s.life/s.max, a=pr<.2?pr/.2:1-(pr-.2)/.8;
+    cx.beginPath(); cx.arc(p.x,p.y,s.sz*(.4+.6*a),0,Math.PI*2);
+    cx.fillStyle=`rgba(255,${Math.floor(40+80*a)},${Math.floor(30+40*a)},${a*.85})`;
+    cx.shadowColor='#ff2a2a'; cx.shadowBlur=9*a; cx.fill(); cx.shadowBlur=0;
+  }
+  fT+=dt/1000; const ft=fT%5;
+  if (ft<2.5) {
+    const fp=onP((ft/2.5)*PER); if (!inZone(fp)) {
+      const gr=cx.createRadialGradient(fp.x,fp.y,0,fp.x,fp.y,18);
+      gr.addColorStop(0,'rgba(255,220,200,.9)'); gr.addColorStop(.4,'rgba(255,60,60,.55)'); gr.addColorStop(1,'rgba(255,0,0,0)');
+      cx.beginPath(); cx.arc(fp.x,fp.y,18,0,Math.PI*2); cx.fillStyle=gr; cx.fill();
+    }
+  }
+}
+
+/* ── ТАБЛИЧКИ ── */
+function drawPlates(t) {
+  const glow = 0.5+0.5*Math.sin(t*2.3);
+
+  /* ─ ВЕРХНЯЯ: MILLER FAMILY ─ */
+  const topY  = F.y;
+  const topCX = F.x+F.w/2;
+  cx.font = "700 15px 'Cinzel', serif";
+  const twTop = cx.measureText('MILLER FAMILY').width;
+  const topW  = twTop + PAD*2;
+  const tH    = 32;
+
+  cx.save();
+  /* Фон — перекрывает линию */
+  cx.fillStyle = '#050505';
+  cx.fillRect(topCX-topW/2-4, topY-tH/2, topW+8, tH);
+
+  /* Внешняя рамочка таблички */
+  cx.strokeStyle = `rgba(255,42,42,${0.25+0.2*glow})`;
+  cx.lineWidth = 1;
+  cx.strokeRect(topCX-topW/2-4, topY-tH/2, topW+8, tH);
+
+  /* Внутренняя тонкая рамочка */
+  cx.strokeStyle = `rgba(255,42,42,${0.1+0.08*glow})`;
+  cx.lineWidth = 0.6;
+  cx.strokeRect(topCX-topW/2-1, topY-tH/2+3, topW+2, tH-6);
+
+  /* Ромбики-коннекторы */
+  diamond(topCX-topW/2-8, topY, 4.5, glow);
+  diamond(topCX+topW/2+8, topY, 4.5, glow);
+
+  /* Eyebrow: маленькие звёздочки */
+  cx.font = "400 7px 'Montserrat', sans-serif";
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillStyle = `rgba(255,42,42,${0.4+0.25*glow})`;
+  cx.fillText('· · · · ·', topCX, topY - tH/2 + 5.5);
+
+  /* Главный текст — Cinzel 700 */
+  cx.font = "700 15px 'Cinzel', serif";
+  cx.fillStyle = '#ffffff';
+  cx.shadowColor = '#ff2a2a';
+  cx.shadowBlur  = 10 + 14*glow;
+  cx.fillText('MILLER FAMILY', topCX, topY + 3.5);
+
+  /* Бегущий блик */
+  const shin = (t*0.25) % 1;
+  const grd  = cx.createLinearGradient(topCX-topW/2, 0, topCX+topW/2, 0);
+  grd.addColorStop(Math.max(0,shin-.18), 'rgba(255,255,255,0)');
+  grd.addColorStop(shin,                  'rgba(255,255,255,.5)');
+  grd.addColorStop(Math.min(1,shin+.18),  'rgba(255,255,255,0)');
+  cx.save(); cx.globalCompositeOperation='screen';
+  cx.font = "700 15px 'Cinzel', serif";
+  cx.fillStyle = grd; cx.fillText('MILLER FAMILY', topCX, topY+3.5);
+  cx.restore();
+
+  /* Нижние точки */
+  cx.font = "400 7px 'Montserrat', sans-serif";
+  cx.fillStyle = `rgba(255,42,42,${0.3+0.2*glow})`;
+  cx.shadowBlur = 0;
+  cx.fillText('· · · · ·', topCX, topY + tH/2 - 5.5);
+  cx.restore();
+
+  /* ─ НИЖНЯЯ: EDDIE MILLER ─ */
+  const botY  = F.y+F.h;
+  const botCX = F.x+F.w/2;
+  cx.font = "700 20px 'Cinzel', serif";
+  const wE = cx.measureText('EDDIE').width;
+  cx.font = "400 20px 'Cinzel', serif";
+  const wM = cx.measureText(' MILLER').width;
+  const totalW = wE+wM;
+  const botW   = totalW+PAD*2+10;
+  const bH     = 42;
+
+  cx.save();
+  cx.fillStyle = '#050505';
+  cx.fillRect(botCX-botW/2-4, botY-bH/2, botW+8, bH);
+
+  cx.strokeStyle = `rgba(255,42,42,${0.25+0.2*glow})`;
+  cx.lineWidth = 1;
+  cx.strokeRect(botCX-botW/2-4, botY-bH/2, botW+8, bH);
+
+  cx.strokeStyle = `rgba(255,42,42,${0.1+0.08*glow})`;
+  cx.lineWidth = 0.6;
+  cx.strokeRect(botCX-botW/2-1, botY-bH/2+3, botW+2, bH-6);
+
+  diamond(botCX-botW/2-8, botY, 4.5, glow);
+  diamond(botCX+botW/2+8, botY, 4.5, glow);
+
+  /* Верхняя строчка */
+  cx.font = "600 7px 'Montserrat', sans-serif";
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillStyle = `rgba(255,42,42,${0.35+0.2*glow})`;
+  cx.shadowBlur = 0;
+  cx.fillText('✦  L I V E  S T R E A M  ✦', botCX, botY - bH/2 + 6.5);
+
+  /* Разделительная линия */
+  cx.save();
+  cx.strokeStyle = `rgba(255,42,42,${0.18+0.12*glow})`;
+  cx.lineWidth = 0.6;
+  cx.beginPath();
+  cx.moveTo(botCX-botW/2+10, botY-bH/2+12);
+  cx.lineTo(botCX+botW/2-10, botY-bH/2+12);
+  cx.stroke(); cx.restore();
+
+  /* Имя: EDDIE (красный, жирный) + MILLER (белый, тонкий) */
+  const nameY   = botY + 5;
+  const startX  = botCX - totalW/2;
+
+  /* Волна по буквам EDDIE */
+  cx.font = "700 20px 'Cinzel', serif";
+  cx.textBaseline = 'middle'; cx.textAlign = 'left';
+  let accX = startX;
+  'EDDIE'.split('').forEach((ch,i) => {
+    const wave = Math.sin(t*2.2 + i*0.4)*3;
+    const bri  = 0.6+0.4*Math.sin(t*2.2+i*0.4);
+    cx.save();
+    cx.fillStyle = `rgba(255,${Math.floor(42+30*bri)},${Math.floor(42+20*bri)},1)`;
+    cx.shadowColor = '#ff2a2a';
+    cx.shadowBlur  = 8 + 14*bri;
+    cx.fillText(ch, accX, nameY+wave);
+    cx.restore();
+    cx.font = "700 20px 'Cinzel', serif";
+    accX += cx.measureText(ch).width;
+  });
+
+  /* MILLER — тонкий, белый */
+  cx.font = "400 20px 'Cinzel', serif";
+  cx.fillStyle = `rgba(255,255,255,${0.7+0.25*glow})`;
+  cx.shadowColor = '#ff2a2a';
+  cx.shadowBlur  = 5*glow;
+  cx.fillText(' MILLER', accX, nameY);
+
+  cx.restore();
+}
+
+/* ── Главный цикл ── */
+function draw(ts) {
+  const dt = Math.min(ts-last, 50); last=ts;
+  const t  = ts/1000;
+  cx.clearRect(0,0,W,H);
+  drawFrame(t);
+  drawSymbols(t,dt);
+  drawEffects(t,dt);
+  drawPlates(t);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

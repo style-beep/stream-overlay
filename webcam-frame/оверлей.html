@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cinzel+Decorative:wght@700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  width:1920px;height:1080px;
+  background:transparent;
+  overflow:hidden;
+}
+
+canvas{position:absolute;inset:0;z-index:1;pointer-events:none;}
+
+/* ── FRAME LAYER ── */
+.frame{position:absolute;inset:0;z-index:2;pointer-events:none;}
+
+/* SCANLINE */
+.sl{position:absolute;left:0;right:0;height:2px;z-index:10;
+  background:linear-gradient(90deg,transparent,rgba(255,42,42,.35) 30%,rgba(255,42,42,.6) 50%,rgba(255,42,42,.35) 70%,transparent);
+  animation:sc 8s linear infinite;opacity:0;}
+@keyframes sc{0%{top:-2px;opacity:0;}3%{opacity:1;}97%{opacity:1;}100%{top:1082px;opacity:0;}}
+
+/* ── CORNERS ── */
+.corner{position:absolute;width:200px;height:200px;z-index:5;}
+.c-tl{top:0;left:0;}
+.c-tr{top:0;right:0;transform:scaleX(-1);}
+.c-bl{bottom:0;left:0;transform:scaleY(-1);}
+.c-br{bottom:0;right:0;transform:scale(-1);}
+
+/* ── TOP BAR ── */
+.topbar{
+  position:absolute;top:0;left:200px;right:200px;height:52px;
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  z-index:5;
+}
+.tb-line{
+  flex:1;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(255,42,42,1));
+  box-shadow:0 0 8px rgba(255,42,42,.5);
+}
+.tb-line.r{background:linear-gradient(270deg,transparent,rgba(255,42,42,1));}
+.tb-gem{
+  width:10px;height:10px;flex-shrink:0;
+  background:#ff2a2a;transform:rotate(45deg);
+  box-shadow:0 0 18px #ff2a2a,0 0 40px rgba(255,42,42,.8),0 0 70px rgba(255,42,42,.4);
+  animation:gp 3s ease-in-out infinite;
+}
+@keyframes gp{0%,100%{box-shadow:0 0 14px #ff2a2a,0 0 30px rgba(255,42,42,.6),0 0 60px rgba(255,42,42,.3);}50%{box-shadow:0 0 26px #ff2a2a,0 0 60px rgba(255,42,42,1),0 0 100px rgba(255,42,42,.6);}}
+.tb-gem-sm{width:7px;height:7px;flex-shrink:0;background:rgba(255,42,42,.9);transform:rotate(45deg);box-shadow:0 0 10px rgba(255,42,42,.7);}
+.tb-title{
+  font-family:'Cinzel Decorative','Cinzel',serif;
+  font-size:13px;font-weight:700;letter-spacing:8px;text-transform:uppercase;
+  color:rgba(255,255,255,.75);white-space:nowrap;
+  text-shadow:0 0 16px rgba(255,42,42,.55);
+}
+.tb-sep{font-size:10px;color:rgba(255,42,42,.4);letter-spacing:3px;}
+.tb-sub{
+  font-family:'Cinzel',serif;
+  font-size:10px;font-weight:400;letter-spacing:6px;text-transform:uppercase;
+  color:rgba(255,42,42,.5);white-space:nowrap;
+}
+
+/* ── BOTTOM BAR ── */
+.botbar{
+  position:absolute;bottom:0;left:200px;right:200px;height:46px;
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  z-index:5;
+}
+.bot-txt{
+  font-family:'Cinzel',serif;
+  font-size:9px;font-weight:700;letter-spacing:7px;text-transform:uppercase;
+  color:rgba(255,42,42,.9);white-space:nowrap;
+  text-shadow:0 0 12px rgba(255,42,42,.7);
+  animation:fb 4s ease-in-out infinite;
+}
+@keyframes fb{0%,100%{opacity:.6;}50%{opacity:1;}}
+
+/* ── SIDE LINES ── */
+.side-l,.side-r{
+  position:absolute;top:200px;bottom:200px;width:2px;
+  z-index:4;
+}
+.side-l{left:28px;background:linear-gradient(180deg,transparent,rgba(255,42,42,.85) 20%,rgba(255,42,42,.85) 80%,transparent);box-shadow:0 0 10px rgba(255,42,42,.4);}
+.side-r{right:28px;background:linear-gradient(180deg,transparent,rgba(255,42,42,.85) 20%,rgba(255,42,42,.85) 80%,transparent);box-shadow:0 0 10px rgba(255,42,42,.4);}
+
+/* Side tick marks */
+.tick{position:absolute;height:2px;background:rgba(255,42,42,.9);box-shadow:0 0 6px rgba(255,42,42,.6);}
+.tl-t{left:20px;width:20px;}.tr-t{right:20px;width:20px;}
+.tl-t.t33{top:calc(200px + (1080px - 400px)*.33);}
+.tl-t.t66{top:calc(200px + (1080px - 400px)*.66);}
+.tr-t.t33{top:calc(200px + (1080px - 400px)*.33);}
+.tr-t.t66{top:calc(200px + (1080px - 400px)*.66);}
+
+/* ── LIVE BADGE top-right of frame ── */
+.live-badge{
+  position:absolute;top:16px;right:220px;
+  display:flex;align-items:center;gap:8px;z-index:6;
+}
+.live-dot{width:10px;height:10px;background:#ff2a2a;border-radius:50%;box-shadow:0 0 16px #ff2a2a,0 0 32px rgba(255,42,42,.6);animation:ld 1.2s ease-in-out infinite;}
+@keyframes ld{0%,100%{opacity:1;box-shadow:0 0 14px #ff2a2a,0 0 30px rgba(255,42,42,.6);}50%{opacity:.5;box-shadow:0 0 6px rgba(255,42,42,.5);}}
+.live-txt{
+  font-family:'Montserrat',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:5px;text-transform:uppercase;color:#ff2a2a;
+  text-shadow:0 0 14px rgba(255,42,42,.8);
+}
+
+/* ── MINI LOGO top-left ── */
+.mini-logo{
+  position:absolute;top:14px;left:220px;
+  display:flex;align-items:center;gap:10px;z-index:6;
+}
+.ml-emb{position:relative;width:26px;height:26px;}
+.ml-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,42,42,.9);box-shadow:0 0 10px rgba(255,42,42,.5);animation:rot 6s linear infinite;}
+.ml-ring::before{content:'';position:absolute;top:-3px;left:50%;transform:translateX(-50%);width:5px;height:5px;background:#ff2a2a;border-radius:50%;box-shadow:0 0 10px #ff2a2a;}
+@keyframes rot{to{transform:rotate(360deg);}}
+.ml-d{position:absolute;inset:7px;display:flex;align-items:center;justify-content:center;}
+.ml-diamond{width:10px;height:10px;background:#ff2a2a;transform:rotate(45deg);box-shadow:0 0 16px rgba(255,42,42,1);}
+.ml-text{font-family:'Cinzel',serif;font-size:13px;font-weight:700;letter-spacing:4px;text-transform:uppercase;color:rgba(255,255,255,.95);text-shadow:0 0 14px rgba(255,42,42,.7);}
+.ml-sub{font-family:'Montserrat',sans-serif;font-size:8px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:rgba(255,42,42,.85);}
+
+/* corner mid tick lines */
+.edge-h{position:absolute;height:2px;width:80px;background:linear-gradient(90deg,rgba(255,42,42,.95),transparent);z-index:4;box-shadow:0 0 8px rgba(255,42,42,.4);}
+.edge-v{position:absolute;width:2px;height:80px;background:linear-gradient(180deg,rgba(255,42,42,.95),transparent);z-index:4;box-shadow:0 0 8px rgba(255,42,42,.4);}
+.eh-tl{top:28px;left:200px;}.ev-tl{top:200px;left:28px;}
+.eh-tr{top:28px;right:200px;background:linear-gradient(270deg,rgba(255,42,42,.95),transparent);}
+.ev-tr{top:200px;right:28px;}
+.eh-bl{bottom:28px;left:200px;}.ev-bl{bottom:200px;left:28px;background:linear-gradient(0deg,rgba(255,42,42,.95),transparent);}
+.eh-br{bottom:28px;right:200px;background:linear-gradient(270deg,rgba(255,42,42,.95),transparent);}
+.ev-br{bottom:200px;right:28px;background:linear-gradient(0deg,rgba(255,42,42,.95),transparent);}
+</style>
+</head>
+<body>
+
+<canvas id="c" width="1920" height="1080"></canvas>
+
+<div class="frame">
+  <div class="sl"></div>
+
+  <!-- SIDE LINES -->
+  <div class="side-l"></div>
+  <div class="side-r"></div>
+  <div class="tick tl-t t33"></div>
+  <div class="tick tl-t t66"></div>
+  <div class="tick tr-t t33"></div>
+  <div class="tick tr-t t66"></div>
+
+  <!-- EDGE EXTENSIONS from corners -->
+  <div class="edge-h eh-tl"></div><div class="edge-v ev-tl"></div>
+  <div class="edge-h eh-tr"></div><div class="edge-v ev-tr"></div>
+  <div class="edge-h eh-bl"></div><div class="edge-v ev-bl"></div>
+  <div class="edge-h eh-br"></div><div class="edge-v ev-br"></div>
+
+  <!-- CORNERS -->
+  <div class="corner c-tl">
+    <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <!-- outer bracket -->
+      <path d="M4 196L4 16Q4 4 16 4L196 4" stroke="#ff2a2a" stroke-width="5" stroke-linecap="round" filter="url(#glow)">
+        <animate attributeName="opacity" values=".55;1;.55" dur="3s" repeatCount="indefinite"/>
+      </path>
+      <!-- middle bracket -->
+      <path d="M16 188L16 26Q16 16 26 16L188 16" stroke="rgba(255,42,42,.75)" stroke-width="2" stroke-linecap="round"/>
+      <!-- inner bracket -->
+      <path d="M30 176L30 38Q30 30 38 30L176 30" stroke="rgba(255,42,42,.4)" stroke-width="1.5" stroke-linecap="round"/>
+
+      <!-- corner dot -->
+      <circle cx="4" cy="4" r="5" fill="#ff2a2a">
+        <animate attributeName="r" values="4;6;4" dur="2.5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".7;1;.7" dur="2.5s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="4" cy="4" r="10" fill="none" stroke="rgba(255,42,42,.25)" stroke-width="1">
+        <animate attributeName="r" values="8;14;8" dur="3s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".4;0;.4" dur="3s" repeatCount="indefinite"/>
+      </circle>
+
+      <!-- diamond accent -->
+      <rect x="10" y="10" width="10" height="10" transform="rotate(45 15 15)" fill="none" stroke="rgba(255,42,42,.55)" stroke-width="1.2"/>
+      <rect x="13" y="13" width="4" height="4" transform="rotate(45 15 15)" fill="rgba(255,42,42,.35)"/>
+
+      <!-- tick marks along outer bracket -->
+      <line x1="4" y1="60" x2="16" y2="60" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="100" x2="20" y2="100" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="4" y1="140" x2="16" y2="140" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="60" y1="4" x2="60" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="100" y1="4" x2="100" y2="20" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="140" y1="4" x2="140" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+
+      <!-- diagonal accent line -->
+      <line x1="4" y1="4" x2="30" y2="30" stroke="rgba(255,42,42,.12)" stroke-width="1" stroke-dasharray="3 4"/>
+
+      <!-- small rotating ring -->
+      <g transform="translate(40,40)">
+        <circle r="12" fill="none" stroke="rgba(255,42,42,.2)" stroke-width="1">
+          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="8s" repeatCount="indefinite"/>
+        </circle>
+        <circle r="5" fill="none" stroke="rgba(255,42,42,.12)" stroke-width="1"/>
+        <circle r="1.5" fill="rgba(255,42,42,.6)"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="corner c-tr">
+    <svg viewBox="0 0 200 200" fill="none">
+      <path d="M4 196L4 16Q4 4 16 4L196 4" stroke="#ff2a2a" stroke-width="5" stroke-linecap="round" filter="url(#glow)">
+        <animate attributeName="opacity" values=".55;1;.55" dur="3s" begin=".75s" repeatCount="indefinite"/>
+      </path>
+      <path d="M16 188L16 26Q16 16 26 16L188 16" stroke="rgba(255,42,42,.75)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M30 176L30 38Q30 30 38 30L176 30" stroke="rgba(255,42,42,.4)" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="4" cy="4" r="5" fill="#ff2a2a"><animate attributeName="r" values="4;6;4" dur="2.5s" begin=".6s" repeatCount="indefinite"/></circle>
+      <circle cx="4" cy="4" r="10" fill="none" stroke="rgba(255,42,42,.25)" stroke-width="1"><animate attributeName="r" values="8;14;8" dur="3s" begin=".6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".4;0;.4" dur="3s" begin=".6s" repeatCount="indefinite"/></circle>
+      <rect x="10" y="10" width="10" height="10" transform="rotate(45 15 15)" fill="none" stroke="rgba(255,42,42,.55)" stroke-width="1.2"/>
+      <rect x="13" y="13" width="4" height="4" transform="rotate(45 15 15)" fill="rgba(255,42,42,.35)"/>
+      <line x1="4" y1="60" x2="16" y2="60" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="100" x2="20" y2="100" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="4" y1="140" x2="16" y2="140" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="60" y1="4" x2="60" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="100" y1="4" x2="100" y2="20" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="140" y1="4" x2="140" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="4" x2="30" y2="30" stroke="rgba(255,42,42,.12)" stroke-width="1" stroke-dasharray="3 4"/>
+      <g transform="translate(40,40)"><circle r="12" fill="none" stroke="rgba(255,42,42,.2)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="8s" repeatCount="indefinite"/></circle><circle r="5" fill="none" stroke="rgba(255,42,42,.12)" stroke-width="1"/><circle r="1.5" fill="rgba(255,42,42,.6)"/></g>
+    </svg>
+  </div>
+
+  <div class="corner c-bl">
+    <svg viewBox="0 0 200 200" fill="none">
+      <path d="M4 196L4 16Q4 4 16 4L196 4" stroke="#ff2a2a" stroke-width="5" stroke-linecap="round" filter="url(#glow)">
+        <animate attributeName="opacity" values=".55;1;.55" dur="3s" begin="1.5s" repeatCount="indefinite"/>
+      </path>
+      <path d="M16 188L16 26Q16 16 26 16L188 16" stroke="rgba(255,42,42,.75)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M30 176L30 38Q30 30 38 30L176 30" stroke="rgba(255,42,42,.4)" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="4" cy="4" r="5" fill="#ff2a2a"><animate attributeName="r" values="4;6;4" dur="2.5s" begin="1.2s" repeatCount="indefinite"/></circle>
+      <circle cx="4" cy="4" r="10" fill="none" stroke="rgba(255,42,42,.25)" stroke-width="1"><animate attributeName="r" values="8;14;8" dur="3s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".4;0;.4" dur="3s" begin="1.2s" repeatCount="indefinite"/></circle>
+      <rect x="10" y="10" width="10" height="10" transform="rotate(45 15 15)" fill="none" stroke="rgba(255,42,42,.55)" stroke-width="1.2"/>
+      <rect x="13" y="13" width="4" height="4" transform="rotate(45 15 15)" fill="rgba(255,42,42,.35)"/>
+      <line x1="4" y1="60" x2="16" y2="60" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="100" x2="20" y2="100" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="4" y1="140" x2="16" y2="140" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="60" y1="4" x2="60" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="100" y1="4" x2="100" y2="20" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="140" y1="4" x2="140" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="4" x2="30" y2="30" stroke="rgba(255,42,42,.12)" stroke-width="1" stroke-dasharray="3 4"/>
+      <g transform="translate(40,40)"><circle r="12" fill="none" stroke="rgba(255,42,42,.2)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="10s" repeatCount="indefinite"/></circle><circle r="5" fill="none" stroke="rgba(255,42,42,.12)" stroke-width="1"/><circle r="1.5" fill="rgba(255,42,42,.6)"/></g>
+    </svg>
+  </div>
+
+  <div class="corner c-br">
+    <svg viewBox="0 0 200 200" fill="none">
+      <path d="M4 196L4 16Q4 4 16 4L196 4" stroke="#ff2a2a" stroke-width="5" stroke-linecap="round" filter="url(#glow)">
+        <animate attributeName="opacity" values=".55;1;.55" dur="3s" begin="2.25s" repeatCount="indefinite"/>
+      </path>
+      <path d="M16 188L16 26Q16 16 26 16L188 16" stroke="rgba(255,42,42,.75)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M30 176L30 38Q30 30 38 30L176 30" stroke="rgba(255,42,42,.4)" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="4" cy="4" r="5" fill="#ff2a2a"><animate attributeName="r" values="4;6;4" dur="2.5s" begin="1.8s" repeatCount="indefinite"/></circle>
+      <circle cx="4" cy="4" r="10" fill="none" stroke="rgba(255,42,42,.25)" stroke-width="1"><animate attributeName="r" values="8;14;8" dur="3s" begin="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".4;0;.4" dur="3s" begin="1.8s" repeatCount="indefinite"/></circle>
+      <rect x="10" y="10" width="10" height="10" transform="rotate(45 15 15)" fill="none" stroke="rgba(255,42,42,.55)" stroke-width="1.2"/>
+      <rect x="13" y="13" width="4" height="4" transform="rotate(45 15 15)" fill="rgba(255,42,42,.35)"/>
+      <line x1="4" y1="60" x2="16" y2="60" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="100" x2="20" y2="100" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="4" y1="140" x2="16" y2="140" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="60" y1="4" x2="60" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="100" y1="4" x2="100" y2="20" stroke="rgba(255,42,42,.35)" stroke-width="1"/>
+      <line x1="140" y1="4" x2="140" y2="16" stroke="rgba(255,42,42,.5)" stroke-width="1.2"/>
+      <line x1="4" y1="4" x2="30" y2="30" stroke="rgba(255,42,42,.12)" stroke-width="1" stroke-dasharray="3 4"/>
+      <g transform="translate(40,40)"><circle r="12" fill="none" stroke="rgba(255,42,42,.2)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="10s" repeatCount="indefinite"/></circle><circle r="5" fill="none" stroke="rgba(255,42,42,.12)" stroke-width="1"/><circle r="1.5" fill="rgba(255,42,42,.6)"/></g>
+    </svg>
+  </div>
+
+  <!-- MINI LOGO -->
+  <div class="mini-logo">
+    <div class="ml-emb">
+      <div class="ml-ring"></div>
+      <div class="ml-d"><div class="ml-diamond"></div></div>
+    </div>
+    <div>
+      <div class="ml-text">MILLER FAMILY</div>
+      <div class="ml-sub">Del Perro RP &nbsp;·&nbsp; GTA 5</div>
+    </div>
+  </div>
+
+  <!-- LIVE BADGE -->
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    <span class="live-txt">Live</span>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="tb-line"></div>
+    <div class="tb-gem-sm"></div>
+    <div class="tb-gem"></div>
+    <div class="tb-gem-sm"></div>
+    <div class="tb-line r"></div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div class="botbar">
+    <div class="tb-line"></div>
+    <div class="tb-gem-sm"></div>
+    <div class="tb-gem"></div>
+    <span class="bot-txt">Power &nbsp;·&nbsp; Loyalty &nbsp;·&nbsp; Respect</span>
+    <div class="tb-gem"></div>
+    <div class="tb-gem-sm"></div>
+    <div class="tb-line r"></div>
+  </div>
+</div>
+
+<script>
+/* Very subtle edge ambient glow on canvas */
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const W=1920,H=1080;
+let t=0;
+(function frame(ts){
+  t=ts/1000;
+  cx.clearRect(0,0,W,H);
+  const pulse=.18+.08*Math.sin(t*1.1);
+
+  /* top edge glow */
+  const gt=cx.createLinearGradient(0,0,0,60);
+  gt.addColorStop(0,`rgba(255,42,42,${pulse})`);gt.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=gt;cx.fillRect(0,0,W,60);
+
+  /* bottom edge glow */
+  const gb=cx.createLinearGradient(0,H,0,H-60);
+  gb.addColorStop(0,`rgba(255,42,42,${pulse})`);gb.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=gb;cx.fillRect(0,H-60,W,60);
+
+  /* left edge */
+  const gl=cx.createLinearGradient(0,0,60,0);
+  gl.addColorStop(0,`rgba(255,42,42,${pulse*.8})`);gl.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=gl;cx.fillRect(0,0,60,H);
+
+  /* right edge */
+  const gr=cx.createLinearGradient(W,0,W-60,0);
+  gr.addColorStop(0,`rgba(255,42,42,${pulse*.8})`);gr.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=gr;cx.fillRect(W-60,0,60,H);
+
+  /* corner ambient dots */
+  [[0,0],[W,0],[0,H],[W,H]].forEach(([x,y],i)=>{
+    const cg=cx.createRadialGradient(x,y,0,x,y,320);
+    const cp=.22+.12*Math.sin(t*1.5+i*.8);
+    cg.addColorStop(0,`rgba(255,42,42,${cp})`);cg.addColorStop(1,'rgba(0,0,0,0)');
+    cx.beginPath();cx.arc(x,y,320,0,Math.PI*2);cx.fillStyle=cg;cx.fill();
+  });
+
+  /* random glitch line */
+  if(Math.random()<.008){
+    cx.save();cx.globalAlpha=.08+Math.random()*.1;cx.fillStyle='#ff2a2a';
+    cx.fillRect(0,Math.random()*H,W,2);cx.restore();
+  }
+  requestAnimationFrame(frame);
+})(0);
+</script>
+</body>
+</html>
